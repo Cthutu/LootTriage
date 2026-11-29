@@ -8,6 +8,7 @@
 --   Bags.lua        highlights, kept items and marks in the bags, Baganator's junk
 --   Sorting.lua     junk to a corner after Blizzard's sort
 --   Loot.lua        coins on loot when bags are full
+--   Replacements.lua / ReplacementWindow.lua  confirmed physical-stack replacements
 --   Tooltip.lua     LootTriage's tooltip lines
 --   WhatsNew.lua    the patch notes dialog
 --   Settings.lua    the settings pages and /lt
@@ -71,6 +72,7 @@ local defaults = {
     closeGaps = false,      -- the other items close up after a sort
     lootAdvice = true,      -- coins on loot when bags are full
     tooltipLines = true,    -- LootTriage's lines in item tooltips
+    makeRoomPanel = true,   -- explicit comparisons; each deletion asks for confirmation
     trashButton = false,    -- the loot window's delete button
     doubleClickLoot = false, -- double-clicking loot deletes the bag item numbered for it
     auctionPrices = false,  -- the auction price when it's above the vendor's
@@ -678,6 +680,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         -- After an update, a /reload only loads the files the old .toc listed:
         -- stay off until the game is restarted.
         if not (ns.NeededForQuest and ns.QueueRebuild and ns.UpdateVisualIndex and ns.OnLootOpened
+                and ns.MakeRoomForLoot and ns.UpdateReplacementWindow
                 and ns.AddTooltipLine and ns.ShowWhatsNew and ns.RegisterSettings) then
             events:UnregisterAllEvents()
             return

@@ -78,6 +78,10 @@ local SETTINGS = {
     { header = "Loot window" },
     { kind = "checkbox", key = "lootAdvice", name = "Loot coins when bags are full",
         tip = "When your bags are full, put a gold coin on loot that's worth more than the bag item it would replace." },
+    { kind = "checkbox", key = "makeRoomPanel", name = "Make room comparison panel",
+        tip = "With loot advice on and full bags, show each worthwhile replacement beside the loot window: whole-stack values, vendor/auction sources and the gain. Make room asks for confirmation, then deletes the exact physical bag stack; take the loot normally afterwards. Keep this item protects all copies and finds another candidate. Works independently of BetterBags merged icons."
+            .. "\n\nNever in combat. No automatic looting or bulk deletion."
+            .. GONE_FOR_GOOD },
     { kind = "checkbox", key = "trashButton", name = "Delete button",
         tip = "While your bags are full, the loot window gets a small red delete button. Each click deletes the cheapest item in your bags that better loot can replace. Hover it to see which item."
             .. "\n\nNever in combat."
