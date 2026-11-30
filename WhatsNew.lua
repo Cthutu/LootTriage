@@ -7,6 +7,20 @@ local ipairs = ipairs
 -- Newest version first; one without a version uses the .toc's. An item is
 -- { name (in gold), what it does }, or a line.
 local WHATS_NEW = {
+    { version = "1.2.2-betterbags.2",
+        { "New in this fork", {
+            { "Make room comparison panel.", "With full bags and loot advice on, compare each replacement beside the loot window. See whole-stack vendor values or auction estimates, and the gain. Make room asks before deleting the exact physical stack; then take the loot normally. Keep this item protects all copies and finds the next candidate. BetterBags merged stacks do not select the deletion target." },
+            "The new panel is on by default and can be disabled under Loot window. Existing Delete button and Double-click loot settings are unchanged. No automatic looting or bulk deletion.",
+        } },
+    },
+    { version = "1.2.2",
+        { "Changes", {
+            "With Baganator, gray items are junk again, as with Baganator's own Poor quality, and the items LootTriage highlights are added to them. Before, Baganator's Junk category was empty when you weren't looting.",
+        } },
+        { "Fixes", {
+            "Sorting with Baganator could keep moving the same items back and forth while LootTriage had items highlighted.",
+        } },
+    },
     { version = "1.2.1",
         { "New", {
             { "Baganator junk (nothing to set).", "With Baganator, the items LootTriage highlights are its junk: Baganator's Junk category, junk search and junk coin follow the highlights. Raise Junk's priority in Baganator's categories to put them first. Baganator switches to LootTriage's junk by itself; pick another one in Baganator's settings to go back to gray items." },

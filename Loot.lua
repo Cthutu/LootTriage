@@ -104,12 +104,13 @@ local function EvaluateLoot(lootSlot)
         return "pending"
     end
     -- Loot that binds when picked up (1) and gray loot go by the vendor's price.
-    sellPrice = ItemWorth(link, ExactSellPrice(link, sellPrice), bindType == 1 or quality == 0)
+    local auction
+    sellPrice, auction = ItemWorth(link, ExactSellPrice(link, sellPrice), bindType == 1 or quality == 0)
     if HasRoomElsewhere(itemID, quantity, maxStack) then
-        return "fits", isQuestItem and huge or (sellPrice or 0) * quantity
+        return "fits", isQuestItem and huge or (sellPrice or 0) * quantity, auction
     end
     if isQuestItem then return "quest", 0 end
-    return "item", (sellPrice or 0) * quantity
+    return "item", (sellPrice or 0) * quantity, auction
 end
 
 ---------------------------------------------------------------------------
@@ -401,6 +402,7 @@ local function CreateDeleteButton()
 end
 
 local function UpdateDeleteButton()
+    if ns.UpdateReplacementWindow then ns.UpdateReplacementWindow() end
     if not (ns.db.trashButton and loot.open and loot.session and LootFrame:IsShown()) then
         if deleteButton then deleteButton:Hide() end
         return
@@ -541,6 +543,7 @@ end
 
 -- Each loot window gets a pairing of its own, even if the last one never closed.
 local function OnLootOpened()
+    loot.generation = (loot.generation or 0) + 1
     loot.open = true
     if loot.session then lootRestart = true end
     lootRetries = 0
@@ -577,3 +580,9 @@ end
 ns.OnLootOpened, ns.OnLootSlotCleared, ns.OnLootClosed, ns.QueueRefreshLoot = OnLootOpened, OnLootSlotCleared, OnLootClosed, QueueRefreshLoot
 ns.HookLootRows, ns.OnOptionsChanged, ns.LootSlotOf = HookLootRows, OnOptionsChanged, LootSlotOf
 ns.DeleteButtonLine = DeleteButtonLine
+-- Fresh loot evaluation must recount partial stacks after any bag change.
+ns.EvaluateReplacementLoot = function(slot)
+    stacks.counted = false
+    return EvaluateLoot(slot)
+end
+ns.DeletePairItem = DeletePairItem

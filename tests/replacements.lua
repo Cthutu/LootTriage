@@ -1,0 +1,262 @@
+-- Run from the repository root: lua5.1 tests/replacements.lua
+-- Real bag scanning, loot pairing, deletion and comparison UI with mocked WoW APIs.
+local function noop() end
+local frames = {}
+local function Frame()
+    local f = { shown = false, scripts = {}, enabled = true }
+    setmetatable(f, { __index = function(_, key)
+        if key:match('^Set') or key:match('^Register') or key:match('^Unregister')
+            or key == 'ClearAllPoints' or key == 'EnableMouse' or key == 'StartMoving'
+            or key == 'StopMovingOrSizing' then return noop end
+    end })
+    function f:SetScript(k, fn) self.scripts[k] = fn end
+    function f:HookScript(k, fn) self.scripts[k] = fn end
+    function f:SetParent(p) self.parent = p end
+    function f:GetParent() return self.parent end
+    function f:SetText(t) self.text = t end
+    function f:SetEnabled(v) self.enabled = v end
+    function f:SetPoint(...) self.point = { ... } end
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    function f:IsShown() return self.shown end
+    f.IsVisible = f.IsShown
+    function f:CreateFontString() return Frame() end
+    function f:CreateTexture() return Frame() end
+    function f:GetFrameLevel() return 1 end
+    frames[#frames + 1] = f
+    return f
+end
+CreateFrame = Frame
+UIParent, LootFrame = Frame(), Frame()
+LootFrame:Show()
+if arg and (arg[1] == 'xloot' or arg[1] == 'plumber') then
+    LootFrame:Hide()
+    LootFrame.IsEventRegistered = function() return false end
+    if arg[1] == 'xloot' then
+        XLootFrame = Frame(); XLootFrame:Show(); XLootFrame.slots = {}
+    else
+        PlumberLootWindow = Frame(); PlumberLootWindow:Show(); PlumberLootWindow.activeFrames = {}
+    end
+end
+StaticPopupDialogs = {}
+CANCEL = 'Cancel'
+local popup
+StaticPopup_Show = function(key, text, _, data) popup = { key = key, text = text, data = data } end
+StaticPopup_Hide = function(key) if popup and popup.key == key then popup = nil end end
+local queue = {}
+C_Timer = { After = function(_, fn) queue[#queue + 1] = fn end }
+local function Flush()
+    local iterations = 0
+    while #queue > 0 do
+        local pending = queue; queue = {}
+        for _, fn in ipairs(pending) do fn() end
+        iterations = iterations + 1
+        assert(iterations < 100, 'refresh loop')
+    end
+end
+wipe = function(t) for k in pairs(t) do t[k] = nil end end
+GetTime = function() return 100 end
+GetBuildInfo = function() return '1.60.1', '70862', '', 16001 end
+UnitClass = function() return 'Warrior', 'WARRIOR' end
+NUM_BAG_SLOTS = 1
+Enum = { LootSlotType = { Item = 1 } }
+bit = { band = function(a, b)
+    local r, p = 0, 1
+    while a > 0 and b > 0 do
+        if a % 2 == 1 and b % 2 == 1 then r = r + p end
+        a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+    end
+    return r
+end }
+local combat, cursor, cursorSource, pickupWrong, refuseDelete = false, nil, nil, false, false
+local inventory, lootItems, itemData, free, families, questItems = {}, {}, {}, {}, {}, {}
+local deleted, picked, cleared = {}, {}, 0
+local function Link(id) return '|Hitem:' .. id .. ':0:0:0|h[Item ' .. id .. ']|h' end
+local function Item(id, count, guid)
+    return { itemID = id, stackCount = count, hyperlink = Link(id), quality = 0, itemGUID = guid }
+end
+InCombatLockdown = function() return combat end
+CursorHasItem = function() return cursor ~= nil end
+GetCursorInfo = function() if cursor then return 'item', cursor end end
+ClearCursor = function() cursor = nil; cursorSource = nil; cleared = cleared + 1 end
+C_Container = {
+    GetContainerNumSlots = function(b) return b == 0 and 3 or (b == 1 and 1 or 0) end,
+    GetContainerNumFreeSlots = function(b) return free[b] or 0, families[b] or 0 end,
+    GetContainerItemInfo = function(b, s) return inventory[b * 1000 + s] end,
+    GetContainerItemQuestInfo = function(b, s)
+        local info = inventory[b * 1000 + s]
+        return info and info.quest and { isQuestItem = true } or {}
+    end,
+    PickupContainerItem = function(b, s)
+        picked[#picked + 1] = { b, s }
+        cursorSource = b * 1000 + s
+        cursor = pickupWrong and 999999 or inventory[cursorSource].itemID
+    end,
+}
+DeleteCursorItem = function()
+    if refuseDelete then return end
+    deleted[#deleted + 1] = cursorSource
+    inventory[cursorSource] = nil
+    free[0] = free[0] + 1
+    cursor, cursorSource = nil, nil
+end
+GetItemInfo = function(id)
+    if type(id) == 'string' then id = tonumber(id:match('item:(%d+)')) end
+    local data = itemData[id]
+    if not data or data.pending then return end
+    return 'Item ' .. id, Link(id), data.quality or 0, 10, 0, '', '', data.maxStack or 20,
+        '', 1, data.price, data.class or 15, data.subclass or 0, data.bindType or 0
+end
+C_Item = { GetItemInfo = GetItemInfo, GetItemFamily = function(id) return itemData[id].family or 0 end }
+GetNumLootItems = function() return #lootItems end
+GetLootSlotType = function(slot) return lootItems[slot] and (lootItems[slot].type or 1) end
+GetLootSlotLink = function(slot) return lootItems[slot] and Link(lootItems[slot].id) end
+GetLootSlotInfo = function(slot)
+    local item = lootItems[slot]
+    if item then return 1, 'Loot', item.count or 1, nil, 0, false, item.quest end
+end
+Auctionator = { API = { v1 = {
+    GetAuctionPriceByItemLink = function(_, link)
+        local id = tonumber(link:match('item:(%d+)'))
+        return itemData[id] and itemData[id].auction
+    end,
+    GetAuctionAgeByItemLink = function(_, link)
+        local id = tonumber(link:match('item:(%d+)'))
+        return itemData[id] and (itemData[id].age or 0)
+    end,
+} } }
+local ns = {}
+assert(loadfile('LootTriage.lua'))('LootTriage', ns)
+ns.NeededForQuest = function(id) return questItems[id] end
+ns.IsLeftover = function() return false end
+ns.UpdateVisualIndex = noop
+assert(loadfile('Bags.lua'))('LootTriage', ns)
+assert(loadfile('Loot.lua'))('LootTriage', ns)
+assert(loadfile('Replacements.lua'))('LootTriage', ns)
+assert(loadfile('ReplacementWindow.lua'))('LootTriage', ns)
+ns.AddTooltipLine, ns.ShowWhatsNew, ns.RegisterSettings = noop, noop, noop
+ns.CollectContainerFrames, ns.HookContainerFrames, ns.HookBaganator = noop, noop, noop
+local messages = {}
+ns.Print = function(message) messages[#messages + 1] = message end
+-- OnAddonLoaded resolves the actual defaults and the bag scanner's private db.
+ns.events.scripts.OnEvent(nil, 'ADDON_LOADED', 'LootTriage')
+assert(ns.db.makeRoomPanel and not ns.db.trashButton and not ns.db.doubleClickLoot,
+    'new panel does not opt in to the old destructive shortcuts')
+local function Reset()
+    -- Let queued flags clear before replacing the fixture; discarding callbacks
+    -- alone would leave the real coalescing scheduler permanently queued.
+    Flush()
+    queue, popup, deleted, picked, messages = {}, nil, {}, {}, {}
+    combat, cursor, pickupWrong, refuseDelete = false, nil, false, false
+    free, families, questItems = { [0] = 0, [1] = 0 }, { [1] = 32 }, {}
+    itemData = { [100] = { price = 4 }, [101] = { price = 20 },
+        [200] = { price = 48 }, [201] = { price = 35 } }
+    inventory = { [1] = Item(100, 3, 'small'), [2] = Item(101, 1, 'other'), [3] = Item(100, 10, 'large') }
+    lootItems = { { id = 200 }, { id = 201 } }
+    ns.db.keep = {}; ns.db.maxQuality = 1; ns.db.lootAdvice = true; ns.db.makeRoomPanel = true
+    ns.db.auctionPrices = false
+    ns.OnLootClosed(); ns.OnLootOpened(); Flush()
+    return ns.GetReplacementOffers()[1]
+end
+local function Rejected(offer, name)
+    local before = #deleted
+    local ok = ns.MakeRoomForLoot(offer)
+    assert(not ok and #deleted == before, name)
+end
+local offer = Reset()
+assert(offer.itemID == 100 and offer.count == 3 and offer.value == 12 and offer.lootValue == 48,
+    'highest-value loot pairs with cheapest WHOLE physical stack')
+assert(#ns.GetReplacementOffers() == 2, 'one offer for each worthwhile loot pair')
+local discard, take, gain = ns.ReplacementText(offer)
+assert(discard:find('3 x', 1, true) and discard:find('12c (vendor)', 1, true)
+    and take:find('48c (vendor)', 1, true) and gain:find('36c', 1, true), 'explicit values and gain')
+local w = ns.replacementWindow
+assert(w:IsShown() and w.offer.itemID == 100 and w.makeRoom.enabled, 'panel opens alongside loot')
+w.next.scripts.OnClick(); assert(w.offer.lootSlot == 2, 'can choose the second loot item')
+w.previous.scripts.OnClick(); assert(w.offer.lootSlot == 1, 'can return to first loot item')
+w.makeRoom.scripts.OnClick()
+assert(popup and #deleted == 0, 'Make room always asks; opening confirmation never deletes')
+local confirmation = popup
+StaticPopupDialogs[confirmation.key].OnAccept(nil, confirmation.data)
+Flush()
+assert(#deleted == 1 and deleted[1] == 1 and inventory[3].stackCount == 10,
+    'confirmation deletes the exact small stack, never the merged root or another stack')
+assert(not w:IsShown(), 'panel hides once a free slot exists')
+assert(not ns.MakeRoomForLoot(confirmation.data) and #deleted == 1, 'same confirmation cannot delete twice')
+assert(#lootItems == 2, 'no automatic looting')
+-- Closing/cancelling the native confirmation must have no side effects.
+offer = Reset(); w.makeRoom.scripts.OnClick(); StaticPopup_Hide(popup.key)
+assert(#deleted == 0, 'cancel leaves all items intact')
+-- Keep protects all copies and recomputes the next cheapest offer.
+offer = Reset(); w.keep.scripts.OnClick(); Flush()
+assert(ns.db.keep[100] and #deleted == 0 and #ns.GetReplacementOffers() == 1
+    and ns.GetReplacementOffers()[1].itemID == 101, 'Keep excludes all copies and repairs pairings')
+-- Every destructive click revalidates state even BEFORE queued events fire.
+offer = Reset(); inventory[1].stackCount = 4; Rejected(offer, 'changed stack count')
+offer = Reset(); inventory[1].hyperlink = Link(100) .. 'changed'; Rejected(offer, 'changed exact item link')
+offer = Reset(); inventory[1].itemGUID = 'replacement'; Rejected(offer, 'same-looking different stack GUID')
+offer = Reset(); inventory[1], inventory[3] = inventory[3], inventory[1]; Rejected(offer, 'moved stack')
+offer = Reset(); inventory[1].isLocked = true; Rejected(offer, 'locked stack')
+offer = Reset(); combat = true; Rejected(offer, 'combat')
+ns.UpdateReplacementWindow(); assert(not w:IsShown() and not popup, 'combat hides panel and confirmation')
+offer = Reset(); cursor = 123; Rejected(offer, 'occupied cursor'); ns.UpdateReplacementWindow()
+assert(not w.makeRoom.enabled and cursor == 123, 'unrelated cursor item is never cleared')
+offer = Reset(); free[0] = 1; Rejected(offer, 'space already available')
+offer = Reset(); ns.db.keep[100] = true; Rejected(offer, 'new explicit keep rule')
+offer = Reset(); inventory[1].quest = true; Rejected(offer, 'new quest binding')
+offer = Reset(); questItems[100] = true; Rejected(offer, 'new quest requirement')
+offer = Reset(); inventory[1].quality = 2; Rejected(offer, 'quality exceeds limit')
+offer = Reset(); inventory[1].quality = 1; itemData[100].class = 7; Rejected(offer, 'protected reagent category')
+offer = Reset(); lootItems[1].id = 201; Rejected(offer, 'changed loot identity')
+offer = Reset(); lootItems[1].count = 2; Rejected(offer, 'changed loot quantity')
+offer = Reset(); itemData[200].price = 47; Rejected(offer, 'changed incoming valuation')
+offer = Reset(); itemData[100].price = 5; Rejected(offer, 'changed outgoing valuation')
+offer = Reset(); itemData[100].pending = true; Rejected(offer, 'uncached bag item fails closed')
+offer = Reset(); itemData[200].pending = true; Rejected(offer, 'uncached loot fails closed')
+offer = Reset(); ns.db.makeRoomPanel = false; Rejected(offer, 'panel disabled during confirmation')
+offer = Reset(); ns.db.lootAdvice = false; Rejected(offer, 'loot advice disabled during confirmation')
+offer = Reset(); w.makeRoom.scripts.OnClick(); assert(popup)
+ns.OnLootClosed(); assert(not popup and not w:IsShown(), 'closing loot cancels the pending confirmation')
+Rejected(offer, 'loot closed')
+offer = Reset(); ns.OnLootClosed(); ns.OnLootOpened(); Rejected(offer, 'old confirmation cannot act in a new session')
+-- Recount partial stack and profession bag room at click time.
+offer = Reset(); inventory[2] = Item(200, 19, 'partial'); Rejected(offer, 'loot now fits existing partial stack')
+offer = Reset(); itemData[200].family = 32; free[1] = 1; Rejected(offer, 'loot now fits profession bag')
+offer = Reset(); pickupWrong = true; Rejected(offer, 'unexpected cursor identity')
+assert(cursor == nil, 'failed pickup is returned instead of destroying the wrong item')
+offer = Reset(); refuseDelete = true; Rejected(offer, 'native deletion refusal')
+assert(cursor == nil and inventory[1], 'native refusal returns original item to its bag')
+-- Quest priority is not displayed as an infinite or guaranteed monetary gain.
+offer = Reset(); lootItems[1].quest = true; itemData[200].price = 0; ns.OnOptionsChanged(); Flush()
+offer = ns.GetReplacementOffers()[1]
+assert(offer.lootKind == 'quest', 'quest priority preserved')
+discard, take, gain = ns.ReplacementText(offer)
+assert(take:find('Quest priority', 1, true) and gain:find('no monetary gain', 1, true), 'honest quest explanation')
+-- Read-only rendering must not delete, protect, or use a BetterBags root.
+offer = Reset(); ns.UpdateReplacementWindow(); ns.UpdateReplacementWindow()
+assert(#deleted == 0 and not next(ns.db.keep), 'rendering is non-destructive')
+-- Real auction price engine: both incoming and outgoing source flags survive
+-- evaluation and pairing, and cut/age changes invalidate a pending offer.
+ns.db.auctionPrices = true
+inventory[1].quality, inventory[3].quality = 1, 1
+itemData[100].auction, itemData[100].quality = 8, 1
+itemData[200].auction, itemData[200].quality = 100, 1
+itemData[201].auction, itemData[201].quality = 60, 1
+ns.events.scripts.OnEvent(nil, 'AUCTION_HOUSE_CLOSED')
+ns.OnOptionsChanged(); Flush()
+local auctionOffer
+for _, entry in ipairs(ns.GetReplacementOffers()) do if entry.itemID == 100 then auctionOffer = entry end end
+assert(auctionOffer and auctionOffer.auction and auctionOffer.lootAuction, 'live auction sources retained')
+discard, take, gain = ns.ReplacementText(auctionOffer)
+assert(discard:find('auction estimate', 1, true) and take:find('auction estimate', 1, true)
+    and gain:find('Estimated gain', 1, true), 'auction valuations explicitly labelled as estimates')
+ns.db.auctionCutPercent = 15
+Rejected(auctionOffer, 'auction settings changed during confirmation')
+ns.db.auctionCutPercent = 0
+for _, data in pairs(itemData) do data.age = 30 end
+ns.events.scripts.OnEvent(nil, 'AUCTION_HOUSE_CLOSED')
+ns.OnOptionsChanged(); Flush()
+for _, entry in ipairs(ns.GetReplacementOffers()) do
+    assert(not entry.auction and not entry.lootAuction, 'stale auction data falls back to vendor prices')
+end
+print('PASS: replacement comparisons, confirmation/cancel, exact physical deletion, Keep, paging, protections, stale-state safety, stack/profession capacity, combat, cursor and native refusal')
