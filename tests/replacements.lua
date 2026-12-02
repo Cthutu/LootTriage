@@ -14,6 +14,8 @@ local function Frame()
     function f:SetParent(p) self.parent = p end
     function f:GetParent() return self.parent end
     function f:SetText(t) self.text = t end
+    function f:SetTexture(t) self.texture = t end
+    function f:SetSize(w, h) self.width, self.height = w, h end
     function f:SetEnabled(v) self.enabled = v end
     function f:SetPoint(...) self.point = { ... } end
     function f:Show() self.shown = true end
@@ -73,7 +75,7 @@ local inventory, lootItems, itemData, free, families, questItems = {}, {}, {}, {
 local deleted, picked, cleared = {}, {}, 0
 local function Link(id) return '|Hitem:' .. id .. ':0:0:0|h[Item ' .. id .. ']|h' end
 local function Item(id, count, guid)
-    return { itemID = id, stackCount = count, hyperlink = Link(id), quality = 0, itemGUID = guid }
+    return { itemID = id, stackCount = count, hyperlink = Link(id), quality = 0, itemGUID = guid, iconFileID = id + 10000 }
 end
 InCombatLockdown = function() return combat end
 CursorHasItem = function() return cursor ~= nil end
@@ -113,7 +115,7 @@ GetLootSlotType = function(slot) return lootItems[slot] and (lootItems[slot].typ
 GetLootSlotLink = function(slot) return lootItems[slot] and Link(lootItems[slot].id) end
 GetLootSlotInfo = function(slot)
     local item = lootItems[slot]
-    if item then return 1, 'Loot', item.count or 1, nil, 0, false, item.quest end
+    if item then return item.id + 10000, 'Loot', item.count or 1, nil, 0, false, item.quest end
 end
 Auctionator = { API = { v1 = {
     GetAuctionPriceByItemLink = function(_, link)
@@ -172,10 +174,26 @@ assert(discard:find('3 x', 1, true) and discard:find('12c (vendor)', 1, true)
     and take:find('48c (vendor)', 1, true) and gain:find('36c', 1, true), 'explicit values and gain')
 local w = ns.replacementWindow
 assert(w:IsShown() and w.offer.itemID == 100 and w.makeRoom.enabled, 'panel opens alongside loot')
+assert(w.discard.icon.texture == 10100 and w.discard.count.text == '3'
+    and w.discard.name.text == Link(100), 'discard card shows physical icon/count, not the merged quantity of thirteen')
+assert(w.discard.details.text:find('12c (vendor)', 1, true)
+    and w.discard.details.text:find('Bag 0, slot 1', 1, true), 'discard value and exact location retained')
+assert(w.take.icon.texture == 10200 and w.take.count.text == '1'
+    and w.take.name.text == Link(200), 'incoming card shows icon and explicit singleton quantity')
+local hovered
+GameTooltip = { SetOwner = noop, SetHyperlink = function(_, link) hovered = link end, Show = noop, Hide = noop }
+w.discard.scripts.OnEnter(w.discard)
+assert(hovered == Link(100) and #deleted == 0, 'discard hover shows its native item tooltip without acting')
+w.take.scripts.OnEnter(w.take)
+assert(hovered == Link(200), 'incoming hover uses incoming item link')
+
 w.next.scripts.OnClick(); assert(w.offer.lootSlot == 2, 'can choose the second loot item')
+assert(w.discard.count.text == tostring(w.offer.count) and w.take.icon.texture == 10201, 'paging refreshes both item cards')
 w.previous.scripts.OnClick(); assert(w.offer.lootSlot == 1, 'can return to first loot item')
 w.makeRoom.scripts.OnClick()
 assert(popup and #deleted == 0, 'Make room always asks; opening confirmation never deletes')
+assert(popup.text:find('|T10100:36:36|t', 1, true) and popup.text:find('3 x', 1, true)
+    and popup.text:find('|T10200:36:36|t', 1, true), 'confirmation includes both icons and physical deletion count')
 local confirmation = popup
 StaticPopupDialogs[confirmation.key].OnAccept(nil, confirmation.data)
 Flush()
@@ -235,6 +253,17 @@ assert(take:find('Quest priority', 1, true) and gain:find('no monetary gain', 1,
 -- Read-only rendering must not delete, protect, or use a BetterBags root.
 offer = Reset(); ns.UpdateReplacementWindow(); ns.UpdateReplacementWindow()
 assert(#deleted == 0 and not next(ns.db.keep), 'rendering is non-destructive')
+-- Counts refresh with loot changes; missing artwork uses a neutral fallback.
+offer = Reset(); lootItems[1].count = 2; ns.OnOptionsChanged(); Flush()
+assert(w.take.count.text == '2' and w.discard.count.text == tostring(w.offer.count), 'updated loot quantity reaches the card')
+offer = Reset()
+local getInfo = C_Item.GetItemInfo
+inventory[1].iconFileID = nil
+C_Item.GetItemInfo = function() return nil end
+ns.UpdateReplacementWindow()
+assert(w.discard.icon.texture == 134400 and w.discard.count.text == '3', 'uncached artwork keeps a fallback icon and exact count')
+C_Item.GetItemInfo = getInfo
+offer = Reset()
 -- Real auction price engine: both incoming and outgoing source flags survive
 -- evaluation and pairing, and cut/age changes invalidate a pending offer.
 ns.db.auctionPrices = true

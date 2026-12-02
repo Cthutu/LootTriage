@@ -44,6 +44,7 @@ function ns.GetReplacementOffers()
                     lootValue = value, lootAuction = not not auction,
                     bag = pair.bag, slot = pair.slot, itemID = pair.itemID,
                     link = pair.link, count = pair.count, guid = guid,
+                    icon = info.iconFileID, lootIcon = select(1, GetLootSlotInfo(slot)),
                     value = pair.value, auction = not not pair.auction, rank = pair.rank }
             end
         end
@@ -59,6 +60,13 @@ end
 local function Price(value, auction)
     if auction then return Money(value) .. " (auction estimate)" end
     return Money(value) .. " (vendor)"
+end
+
+function ns.ReplacementItemDetails(offer)
+    return Price(offer.value, offer.auction)
+            .. ("\nBag %d, slot %d — one physical stack"):format(offer.bag, offer.slot),
+        offer.lootKind == "quest" and "Quest priority (not a monetary upgrade)"
+            or Price(offer.lootValue, offer.lootAuction)
 end
 
 function ns.ReplacementText(offer)

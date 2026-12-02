@@ -12,9 +12,9 @@ LootTriage's corner sorting still applies only to Blizzard's bags. BetterBags co
 
 With full bags and **Loot coins when bags are full** enabled, a movable **LootTriage — Make room** panel appears beside the loot window whenever a worthwhile replacement exists. Use **<** and **>** to choose among the offers.
 
-- **Discard** shows the exact physical stack, its total value and bag/slot location—not the combined quantity displayed by a BetterBags merged icon.
-- **Take** shows the loot and its total value. Vendor prices and auction estimates are labelled separately; the difference is an estimate if either side uses auction data. Quest-priority loot is labelled explicitly, not presented as a monetary gain.
-- **Make room** opens a confirmation naming both items and the whole stack to be destroyed. **Delete stack** removes only that validated physical stack. Cancel leaves your bags untouched. Afterwards, take the loot normally; the addon does not loot for you.
+- **Discard** shows an item icon with the exact physical stack count, item name, total value and bag/slot location. The count is the one stack being deleted, rather than the combined quantity on a BetterBags merged icon. Hover the item row for its native tooltip.
+- **Take** has its own item icon, quantity, name, native hover tooltip and total value. Vendor prices and auction estimates are labelled separately; the difference is an estimate if either side uses auction data. Quest-priority loot is labelled explicitly, not presented as a monetary gain.
+- **Make room** opens a confirmation showing both item icons and naming both items and the whole stack to be destroyed. **Delete stack** removes only that validated physical stack. Cancel leaves your bags untouched. Afterwards, take the loot normally; the addon does not loot for you.
 - **Keep this item** protects every copy of the proposed discard, using LootTriage's existing keep list, and finds the next eligible replacement. Undo with `/lt unkeep [item]` or your configured keep click in the bags.
 
 Every confirmation rechecks the current loot session, both exact item links and quantities, stack identity where available, prices, all keep/quest/quality rules, available space and stack/profession-bag room. Changed, locked or protected stacks cannot be deleted by a stale offer. An occupied cursor or combat blocks deletion. No bulk deletion is provided; deleting items cannot be undone or bought back.
@@ -43,7 +43,7 @@ Copy the `.lua` files and `LootTriage.toc` from this checkout into the installed
 4. Enable merged stacks with differently sized stacks of the same item. Check the rank and physical quantity in the tooltip, then use Show Bags to locate the candidate.
 5. Check list rows, bank items and the item browser. Bank and preview items must not get deletion markers or keep-click handling.
 6. With full bags, open loot containing a more valuable item and confirm its coin agrees with the bag candidate rank.
-7. With merged stacks enabled and full bags, confirm the Make room panel names the ranked physical quantity and shows both values and the gain. Use the arrows to choose a different loot item.
+7. With merged stacks enabled and full bags, confirm the Make room panel shows the discard icon and ranked physical count (including 1), incoming icon/count, both values and the gain. Hover both item rows for tooltips. Use the arrows to choose a different loot item.
 8. Click Make room, then Cancel; confirm nothing is deleted. Use Keep this item and confirm all copies gain protection and another candidate is offered. Undo that keep when done.
 9. Only with expendable test items, confirm Make room → Delete stack removes the named physical stack, leaves other merged stacks intact, and frees a slot. Take the loot manually. No automatic looting should occur.
 10. While a confirmation is open, move/change/protect its stack or close/reopen loot; accepting must not delete a changed target. Combat hides the panel; a held cursor item disables Make room.
