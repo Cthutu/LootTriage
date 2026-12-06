@@ -51,3 +51,12 @@ Copy the `.lua` files and `LootTriage.toc` from this checkout into the installed
 12. Disable BetterBags and reload to check the ordinary bag highlights and keep clicks.
 
 The integration does not delete items automatically.
+
+## Imported release provenance
+
+The 1.2.3 runtime was imported from the installed stock package on 6 December
+2026 because the original GitHub main still contained 1.2.2. Its import commit
+contains only original runtime files, followed by a merge preserving this fork's
+BetterBags integration and visual Make room confirmation. The original GitHub
+remote remains unchanged; later upstream updates should reconcile against this
+preserved release rather than dropping its Waylaid-crate and quest-note changes.

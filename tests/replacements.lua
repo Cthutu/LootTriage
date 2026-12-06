@@ -288,4 +288,20 @@ ns.OnOptionsChanged(); Flush()
 for _, entry in ipairs(ns.GetReplacementOffers()) do
     assert(not entry.auction and not entry.lootAuction, 'stale auction data falls back to vendor prices')
 end
+-- Imported 1.2.3 crate handling must survive the fork merge. Crates remain
+-- zero-value candidates regardless of quality/reagent rules, unless kept.
+offer = Reset()
+itemData[248549] = { price = 0, class = 7, quality = 2 }
+inventory[1] = Item(248549, 1, 'waylaid')
+inventory[1].quality = 2
+ns.db.keepWaylaidCrates, ns.db.keepReagents = false, true
+ns.OnOptionsChanged(); Flush()
+offer = ns.GetReplacementOffers()[1]
+assert(offer and offer.itemID == 248549 and offer.value == 0,
+    'Waylaid crate is a zero-value candidate despite quality and reagent protection')
+ns.db.keepWaylaidCrates = true
+ns.OnOptionsChanged(); Flush()
+for _, entry in ipairs(ns.GetReplacementOffers()) do
+    assert(entry.itemID ~= 248549, 'explicit Waylaid crate protection excludes it')
+end
 print('PASS: replacement comparisons, confirmation/cancel, exact physical deletion, Keep, paging, protections, stale-state safety, stack/profession capacity, combat, cursor and native refusal')

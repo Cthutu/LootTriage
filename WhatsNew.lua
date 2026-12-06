@@ -7,6 +7,15 @@ local ipairs = ipairs
 -- Newest version first; one without a version uses the .toc's. An item is
 -- { name (in gold), what it does }, or a line.
 local WHATS_NEW = {
+    { version = "1.2.3",
+        { "New", {
+            { "Waylaid crates (off by default).", "Turn it on to never suggest Waylaid crates for deletion. While it's off they're suggested first, read or not and whatever Item qualities says, since a vendor pays nothing for them. On the Never highlight page." },
+        } },
+        { "Changes", {
+            "Leftover quest items now also covers the notes, journals and newspapers some quests give you that are only there to be read, like Teronis' Journal, once their quest is done.",
+            "The settings window is a little taller, so the Never highlight page fits.",
+        } },
+    },
     { version = "1.2.2-betterbags.2",
         { "New in this fork", {
             { "Make room comparison panel.", "With full bags and loot advice on, compare each replacement beside the loot window. See whole-stack vendor values or auction estimates, and the gain. Make room asks before deleting the exact physical stack; then take the loot normally. Keep this item protects all copies and finds the next candidate. BetterBags merged stacks do not select the deletion target." },
