@@ -7,6 +7,11 @@ local ipairs = ipairs
 -- Newest version first; one without a version uses the .toc's. An item is
 -- { name (in gold), what it does }, or a line.
 local WHATS_NEW = {
+    { version = "1.2.4",
+        { "Changes", {
+            "Items in the reagent bag are now suggested for deletion too, like Waylaid crates, by the same Never highlight settings. While looting with full bags, they're only paired with loot that can go in that bag, like cloth or ore.",
+        } },
+    },
     { version = "1.2.3",
         { "New", {
             { "Waylaid crates (off by default).", "Turn it on to never suggest Waylaid crates for deletion. While it's off they're suggested first, read or not and whatever Item qualities says, since a vendor pays nothing for them. On the Never highlight page." },

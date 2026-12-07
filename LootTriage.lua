@@ -552,10 +552,15 @@ local function ScanBags()
         entryPool[#entryPool + 1] = candidates[i]
         candidates[i] = nil
     end
-    for _, bag in ipairs(NormalBags()) do
-        for slot = 1, GetContainerNumSlots(bag) do
-            local e = EvaluateSlot(bag, slot)
-            if e then candidates[#candidates + 1] = e end
+    local bags = NormalBags()
+    for i = 1, #bags + 1 do
+        -- The reagent bag's slot too: its items go by the same settings.
+        local bag = bags[i] or (REAGENT_BAG and REAGENT_BAG > LAST_BAG and REAGENT_BAG)
+        if bag then
+            for slot = 1, GetContainerNumSlots(bag) do
+                local e = EvaluateSlot(bag, slot)
+                if e then candidates[#candidates + 1] = e end
+            end
         end
     end
     visualReady = false

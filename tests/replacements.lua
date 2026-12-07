@@ -61,7 +61,7 @@ GetTime = function() return 100 end
 GetBuildInfo = function() return '1.60.1', '70862', '', 16001 end
 UnitClass = function() return 'Warrior', 'WARRIOR' end
 NUM_BAG_SLOTS = 1
-Enum = { LootSlotType = { Item = 1 } }
+Enum = { LootSlotType = { Item = 1 }, BagIndex = { ReagentBag = 2 } }
 bit = { band = function(a, b)
     local r, p = 0, 1
     while a > 0 and b > 0 do
@@ -82,7 +82,7 @@ CursorHasItem = function() return cursor ~= nil end
 GetCursorInfo = function() if cursor then return 'item', cursor end end
 ClearCursor = function() cursor = nil; cursorSource = nil; cleared = cleared + 1 end
 C_Container = {
-    GetContainerNumSlots = function(b) return b == 0 and 3 or (b == 1 and 1 or 0) end,
+    GetContainerNumSlots = function(b) return b == 0 and 3 or ((b == 1 or b == 2) and 1 or 0) end,
     GetContainerNumFreeSlots = function(b) return free[b] or 0, families[b] or 0 end,
     GetContainerItemInfo = function(b, s) return inventory[b * 1000 + s] end,
     GetContainerItemQuestInfo = function(b, s)
@@ -107,7 +107,7 @@ GetItemInfo = function(id)
     local data = itemData[id]
     if not data or data.pending then return end
     return 'Item ' .. id, Link(id), data.quality or 0, 10, 0, '', '', data.maxStack or 20,
-        '', 1, data.price, data.class or 15, data.subclass or 0, data.bindType or 0
+        '', 1, data.price, data.class or 15, data.subclass or 0, data.bindType or 0, nil, nil, data.reagent
 end
 C_Item = { GetItemInfo = GetItemInfo, GetItemFamily = function(id) return itemData[id].family or 0 end }
 GetNumLootItems = function() return #lootItems end
@@ -305,3 +305,21 @@ for _, entry in ipairs(ns.GetReplacementOffers()) do
     assert(entry.itemID ~= 248549, 'explicit Waylaid crate protection excludes it')
 end
 print('PASS: replacement comparisons, confirmation/cancel, exact physical deletion, Keep, paging, protections, stale-state safety, stack/profession capacity, combat, cursor and native refusal')
+
+-- Upstream 1.2.4: reagent-slot candidates can only replace fitting loot.
+Reset()
+itemData[248549] = { price = 0, class = 7, quality = 2 }
+inventory[2001] = Item(248549, 1, 'reagent-crate')
+ns.db.keepWaylaidCrates = false
+itemData[201].reagent = true
+ns.OnLootClosed(); ns.OnLootOpened(); Flush()
+assert(ns.lootPairs[1].bag == 0, 'non-reagent loot must use a regular bag candidate')
+assert(ns.lootPairs[2].bag == 2, 'reagent loot may replace the cheap reagent-slot crate')
+families[2] = 32
+itemData[201].family = 0
+ns.OnLootClosed(); ns.OnLootOpened(); Flush()
+assert(ns.lootPairs[2].bag == 0, 'profession bag rejects mismatched item families')
+itemData[201].family = 32
+ns.OnLootClosed(); ns.OnLootOpened(); Flush()
+assert(ns.lootPairs[2].bag == 2, 'profession bag accepts matching item families')
+print('PASS: reagent-slot and profession-family replacement pairing')
