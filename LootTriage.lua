@@ -749,6 +749,7 @@ local function OnAddonLoaded()
     events:UnregisterEvent("ADDON_LOADED")
     events:RegisterEvent("BAG_UPDATE_DELAYED")
     events:RegisterEvent("LOOT_OPENED")
+    events:RegisterEvent("UI_ERROR_MESSAGE")
     events:RegisterEvent("LOOT_SLOT_CLEARED")
     events:RegisterEvent("LOOT_SLOT_CHANGED")
     events:RegisterEvent("LOOT_CLOSED")
@@ -770,6 +771,8 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         ns.NoteBagsChanged()
         if ns.BagsOpen() then ns.QueueRebuild() end
         if loot.open then ns.QueueRefreshLoot() end
+    elseif event == "UI_ERROR_MESSAGE" then
+        ns.ReplacementError(arg1, arg2)
     elseif event == "LOOT_OPENED" then
         ns.HookLootRows()
         ns.OnLootOpened()

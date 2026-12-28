@@ -23,6 +23,8 @@ The comparison panel is on by default; disable **Replace comparison panel** unde
 
 The panel works independently of BetterBags' layout and does not click its merged icons. When manually deleting through BetterBags instead, the Show Bags warning above still applies.
 
+Use `/lt status` to see the last Replace result from this session. Replace waits for the original bag to report a free slot. If WoW reports a full inventory, it can retry pickup once after checking the same loot and bag slot again. It never repeats deletion.
+
 With loot open, use `/lt replace` to refresh the comparison or see why it is hidden. This command never deletes items.
 
 ## Local testing

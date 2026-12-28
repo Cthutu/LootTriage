@@ -598,6 +598,7 @@ end
 
 -- Each loot window gets a pairing of its own, even if the last one never closed.
 local function OnLootOpened()
+    if loot.pendingReplacement then loot.replaceStatus = "Loot window changed during replacement." end
     loot.pendingReplacement = nil
     loot.generation = (loot.generation or 0) + 1
     loot.open = true
@@ -618,6 +619,7 @@ end
 -- drawn again each time.
 local function OnLootSlotCleared(lootSlot)
     if loot.pendingReplacement and loot.pendingReplacement.lootSlot == lootSlot then
+        loot.replaceStatus = "The selected loot slot cleared."
         loot.pendingReplacement = nil
     end
     lootPairs[lootSlot] = nil
@@ -626,6 +628,10 @@ end
 
 -- The coins and pairs go, and the bags get their usual highlights back.
 local function OnLootClosed()
+    if loot.pendingReplacement then
+        loot.replaceStatus = loot.pendingReplacement.attempts > 0 and "Loot closed after the pickup request."
+            or "Loot closed before pickup."
+    end
     loot.pendingReplacement = nil
     HideLootMarks()
     loot.open, lootRestart, lootIncomplete, lootRetries = false, false, false, LOOT_MAX_RETRIES

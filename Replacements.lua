@@ -115,39 +115,69 @@ function ns.ValidateReplacement(offer)
     return offer
 end
 
--- The client can report the freed bag slot a few frames after deletion.
--- Wait only for that slot. Never repeat the deletion or search for other loot.
+-- The bag slot can look empty before its capacity is available to the server.
+-- Wait for both signals from the same bag. Never retry a deletion.
+local function StopPickup(loot, reason)
+    loot.pendingReplacement = nil
+    loot.replaceStatus = "Automatic looting stopped. " .. reason
+    ns.Print(loot.replaceStatus)
+    ns.OnOptionsChanged()
+end
+
 local function TakeSelectedLoot(offer, retries)
     local loot = ns.loot
     if loot.pendingReplacement ~= offer then return end
-    local link, count = LootIdentity(offer.lootSlot)
-    if loot.open and loot.generation == offer.generation and not InCombatLockdown()
-        and not CursorHasItem() and link == offer.lootLink and count == offer.lootCount then
-        if C_Container.GetContainerItemInfo(offer.bag, offer.slot) then
-            if retries > 0 then
-                C_Timer.After(0.05, function() TakeSelectedLoot(offer, retries - 1) end)
-                return
-            end
-        else
-            -- Let WoW handle binding prompts and any server-side restrictions.
-            local ok = pcall(LootSlot, offer.lootSlot)
-            if ok and loot.pendingReplacement == offer then
-                C_Timer.After(2, function()
-                    if loot.pendingReplacement ~= offer then return end
-                    loot.pendingReplacement = nil
-                    if GetLootSlotLink(offer.lootSlot) == offer.lootLink then
-                        ns.Print("Loot still available. Check for a game prompt or take it manually.")
-                    end
-                    ns.OnOptionsChanged()
-                end)
-                return
-            end
-        end
+    if not loot.open or loot.generation ~= offer.generation then
+        return StopPickup(loot, "Loot window changed.")
     end
-    if loot.pendingReplacement == offer then
+    if InCombatLockdown() or CursorHasItem() then
+        return StopPickup(loot, "In combat or cursor occupied.")
+    end
+    local link, count = LootIdentity(offer.lootSlot)
+    if link ~= offer.lootLink or count ~= offer.lootCount then
+        return StopPickup(loot, "Selected loot changed or is locked.")
+    end
+    local occupied = C_Container.GetContainerItemInfo(offer.bag, offer.slot)
+    local free = C_Container.GetContainerNumFreeSlots(offer.bag) or 0
+    if occupied or free <= offer.freeBefore then
+        if retries == 0 then
+            return StopPickup(loot, occupied and "The discard slot is still occupied."
+                or "The bag did not report a free slot.")
+        end
+        C_Timer.After(0.05, function() TakeSelectedLoot(offer, retries - 1) end)
+        return
+    end
+
+    -- Only an explicit inventory-full response permits one more pickup attempt.
+    -- A binding prompt, silence, or another game error must never cause a retry.
+    offer.attempts = offer.attempts + 1
+    local attempt = offer.attempts
+    offer.gameError = nil
+    loot.replaceStatus = "Slot free. Requested loot slot " .. offer.lootSlot .. " (attempt " .. attempt .. ")."
+    local ok, err = pcall(LootSlot, offer.lootSlot)
+    if loot.pendingReplacement ~= offer then return end
+    if not ok then return StopPickup(loot, tostring(err)) end
+    C_Timer.After(2, function()
+        if loot.pendingReplacement ~= offer or offer.attempts ~= attempt then return end
+        if GetLootSlotLink(offer.lootSlot) == offer.lootLink then
+            return StopPickup(loot, offer.gameError or "Loot still available. Check for a prompt or take it manually.")
+        end
         loot.pendingReplacement = nil
-        ns.Print("Automatic looting stopped. Check your bags and any remaining loot.")
+        loot.replaceStatus = "The selected loot left its slot."
         ns.OnOptionsChanged()
+    end)
+end
+
+function ns.ReplacementError(code, message)
+    local offer = ns.loot.pendingReplacement
+    if not offer or offer.attempts == 0 then return end
+    offer.gameError = message
+    if offer.attempts == 1 and not offer.retryQueued
+        and ((ERR_INV_FULL and message == ERR_INV_FULL) or (LE_GAME_ERR_INV_FULL and code == LE_GAME_ERR_INV_FULL)) then
+        offer.retryQueued = true
+        C_Timer.After(0.2, function()
+            if offer.gameError == message then TakeSelectedLoot(offer, 0) end
+        end)
     end
 end
 
@@ -156,6 +186,9 @@ function ns.MakeRoomForLoot(offer)
     local valid, reason = ns.ValidateReplacement(offer)
     if not valid then ns.OnOptionsChanged(); return false, reason end
     -- The existing deletion primitive targets bag+slot and checks its cursor.
+    valid.freeBefore = C_Container.GetContainerNumFreeSlots(valid.bag) or 0
+    valid.attempts = 0
+    ns.loot.replaceStatus = "Waiting for the discard slot to become free."
     ns.loot.pendingReplacement = valid
     local deleted = ns.DeletePairItem(valid)
     if deleted and CursorHasItem() then
@@ -164,7 +197,7 @@ function ns.MakeRoomForLoot(offer)
         deleted = false
     end
     if deleted then
-        TakeSelectedLoot(valid, 20)
+        TakeSelectedLoot(valid, 40)
     else
         ns.loot.pendingReplacement = nil
     end

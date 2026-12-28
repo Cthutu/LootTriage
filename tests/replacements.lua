@@ -228,6 +228,49 @@ offer = Reset(); lootItems[1].locked = true; Rejected(offer, 'locked loot')
 local savedLootSlot = LootSlot
 offer = Reset(); LootSlot = nil; Rejected(offer, 'missing loot API'); LootSlot = savedLootSlot
 local delete = DeleteCursorItem
+-- Slot contents and the free-space counter can update in separate frames.
+DeleteCursorItem = function()
+    delete()
+    free[0] = 0
+    C_Timer.After(0, function()
+        free[0] = 1
+        ns.events.scripts.OnEvent(nil, 'BAG_UPDATE_DELAYED')
+    end)
+end
+Reset(); w.makeRoom.scripts.OnClick()
+assert(#taken == 0, 'empty slot alone is insufficient')
+SlashCmdList.LOOTTRIAGE('replace')
+Flush()
+assert(#deleted == 1 and #taken == 1 and taken[1] == 1, 'wait for bag capacity even during manual refresh')
+DeleteCursorItem = delete
+ERR_INV_FULL = 'Inventory full'
+local requests
+LootSlot = function(slot)
+    requests = requests + 1
+    if requests == 1 then
+        ns.events.scripts.OnEvent(nil, 'UI_ERROR_MESSAGE', 1, ERR_INV_FULL)
+        ns.events.scripts.OnEvent(nil, 'UI_ERROR_MESSAGE', 1, ERR_INV_FULL)
+    else
+        savedLootSlot(slot)
+        ns.OnLootSlotCleared(slot)
+    end
+end
+requests = 0
+Reset(); w.makeRoom.scripts.OnClick(); Flush()
+assert(requests == 2 and #deleted == 1 and #taken == 1, 'inventory full retries only the pickup once')
+SlashCmdList.LOOTTRIAGE('status')
+assert(messages[#messages]:find('slot cleared'), 'status reports the observed result')
+requests = 0
+Reset(); w.makeRoom.scripts.OnClick(); lootItems[1].id = 201; Flush()
+assert(requests == 1 and #deleted == 1 and #taken == 0, 'retry refuses changed loot')
+requests = 0
+LootSlot = function()
+    requests = requests + 1
+    ns.events.scripts.OnEvent(nil, 'UI_ERROR_MESSAGE', 2, 'Unique item limit')
+end
+Reset(); w.makeRoom.scripts.OnClick(); Flush()
+assert(requests == 1 and messages[#messages]:find('Unique item limit'), 'other errors reported without retry')
+LootSlot = savedLootSlot
 DeleteCursorItem = function()
     local slot = cursorSource
     deleted[#deleted + 1] = slot

@@ -349,6 +349,7 @@ end
 local function ShowHelp()
     Print("commands (/lt or /loottriage):")
     print("  /lt - open the settings")
+    print("  /lt status - show the last Replace result")
     print("  /lt replace - refresh the comparison or explain why it is hidden")
     print("  /lt list - print the delete priority list")
     print(("  /lt test - show the highlights for %d seconds (open your bags to see them)"):format(PREVIEW_SECONDS))
@@ -364,9 +365,13 @@ local function HandleSlash(msg)
 
     if cmd == "" or cmd == "config" or cmd == "settings" or cmd == "options" then
         OpenSettings()
+    elseif cmd == "status" then
+        Print(ns.loot.replaceStatus or "No Replace click recorded since login or reload.")
     elseif cmd == "replace" then
         if not ns.db or not ns.UpdateReplacementWindow then
             Print("Replace did not load. Restart WoW to load all addon files.")
+        elseif ns.loot.pendingReplacement then
+            Print(ns.loot.replaceStatus)
         elseif not ns.db.makeRoomPanel or not ns.db.lootAdvice then
             Print("Enable the Replace panel and loot coins under /lt.")
         elseif InCombatLockdown() then

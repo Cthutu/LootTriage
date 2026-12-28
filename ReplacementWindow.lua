@@ -111,7 +111,7 @@ local function CreateWindow()
     frame.gain:SetHeight(30)
     frame.makeRoom = Button(frame, "Replace", 125, 16, 57, function()
         local _, message = ns.MakeRoomForLoot(frame.offer)
-        if message then ns.Print(message) end
+        if message then ns.loot.replaceStatus = message; ns.Print(message) end
         Refresh()
     end)
     frame.keep = Button(frame, "Keep this item", 145, 151, 57, function()
