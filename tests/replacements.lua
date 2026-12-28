@@ -40,11 +40,6 @@ if arg and (arg[1] == 'xloot' or arg[1] == 'plumber') then
         PlumberLootWindow = Frame(); PlumberLootWindow:Show(); PlumberLootWindow.activeFrames = {}
     end
 end
-StaticPopupDialogs = {}
-CANCEL = 'Cancel'
-local popup
-StaticPopup_Show = function(key, text, _, data) popup = { key = key, text = text, data = data } end
-StaticPopup_Hide = function(key) if popup and popup.key == key then popup = nil end end
 local queue = {}
 C_Timer = { After = function(_, fn) queue[#queue + 1] = fn end }
 local function Flush()
@@ -149,7 +144,7 @@ local function Reset()
     -- Let queued flags clear before replacing the fixture; discarding callbacks
     -- alone would leave the real coalescing scheduler permanently queued.
     Flush()
-    queue, popup, deleted, picked, messages = {}, nil, {}, {}, {}
+    queue, deleted, picked, messages = {}, {}, {}, {}
     combat, cursor, pickupWrong, refuseDelete = false, nil, false, false
     free, families, questItems = { [0] = 0, [1] = 0 }, { [1] = 32 }, {}
     itemData = { [100] = { price = 4 }, [101] = { price = 20 },
@@ -191,21 +186,18 @@ assert(hovered == Link(200), 'incoming hover uses incoming item link')
 w.next.scripts.OnClick(); assert(w.offer.lootSlot == 2, 'can choose the second loot item')
 assert(w.discard.count.text == tostring(w.offer.count) and w.take.icon.texture == 10201, 'paging refreshes both item cards')
 w.previous.scripts.OnClick(); assert(w.offer.lootSlot == 1, 'can return to first loot item')
+assert(w.makeRoom.text == 'Replace', 'single-click action is labelled Replace')
 w.makeRoom.scripts.OnClick()
-assert(popup and #deleted == 0, 'Make room always asks; opening confirmation never deletes')
-assert(popup.text:find('|T10100:36:36|t', 1, true) and popup.text:find('3 x', 1, true)
-    and popup.text:find('|T10200:36:36|t', 1, true), 'confirmation includes both icons and physical deletion count')
-local confirmation = popup
-StaticPopupDialogs[confirmation.key].OnAccept(nil, confirmation.data)
+assert(#deleted == 1, 'one click deletes without a popup')
 Flush()
 assert(#deleted == 1 and deleted[1] == 1 and inventory[3].stackCount == 10,
-    'confirmation deletes the exact small stack, never the merged root or another stack')
+    'Replace deletes the exact small stack, never the merged root or another stack')
 assert(not w:IsShown(), 'panel hides once a free slot exists')
-assert(not ns.MakeRoomForLoot(confirmation.data) and #deleted == 1, 'same confirmation cannot delete twice')
+assert(not ns.MakeRoomForLoot(offer) and #deleted == 1, 'same offer cannot delete twice')
 assert(#lootItems == 2, 'no automatic looting')
--- Closing/cancelling the native confirmation must have no side effects.
-offer = Reset(); w.makeRoom.scripts.OnClick(); StaticPopup_Hide(popup.key)
-assert(#deleted == 0, 'cancel leaves all items intact')
+offer = Reset(); inventory[1].stackCount = 4
+w.makeRoom.scripts.OnClick()
+assert(#deleted == 0, 'Replace revalidates the displayed stack before deletion')
 -- Keep protects all copies and recomputes the next cheapest offer.
 offer = Reset(); w.keep.scripts.OnClick(); Flush()
 assert(ns.db.keep[100] and #deleted == 0 and #ns.GetReplacementOffers() == 1
@@ -217,7 +209,7 @@ offer = Reset(); inventory[1].itemGUID = 'replacement'; Rejected(offer, 'same-lo
 offer = Reset(); inventory[1], inventory[3] = inventory[3], inventory[1]; Rejected(offer, 'moved stack')
 offer = Reset(); inventory[1].isLocked = true; Rejected(offer, 'locked stack')
 offer = Reset(); combat = true; Rejected(offer, 'combat')
-ns.UpdateReplacementWindow(); assert(not w:IsShown() and not popup, 'combat hides panel and confirmation')
+ns.UpdateReplacementWindow(); assert(not w:IsShown(), 'combat hides panel')
 offer = Reset(); cursor = 123; Rejected(offer, 'occupied cursor'); ns.UpdateReplacementWindow()
 assert(not w.makeRoom.enabled and cursor == 123, 'unrelated cursor item is never cleared')
 offer = Reset(); free[0] = 1; Rejected(offer, 'space already available')
@@ -233,12 +225,12 @@ offer = Reset(); itemData[200].price = 47; Rejected(offer, 'changed incoming val
 offer = Reset(); itemData[100].price = 5; Rejected(offer, 'changed outgoing valuation')
 offer = Reset(); itemData[100].pending = true; Rejected(offer, 'uncached bag item fails closed')
 offer = Reset(); itemData[200].pending = true; Rejected(offer, 'uncached loot fails closed')
-offer = Reset(); ns.db.makeRoomPanel = false; Rejected(offer, 'panel disabled during confirmation')
-offer = Reset(); ns.db.lootAdvice = false; Rejected(offer, 'loot advice disabled during confirmation')
-offer = Reset(); w.makeRoom.scripts.OnClick(); assert(popup)
-ns.OnLootClosed(); assert(not popup and not w:IsShown(), 'closing loot cancels the pending confirmation')
+offer = Reset(); ns.db.makeRoomPanel = false; Rejected(offer, 'panel disabled before click')
+offer = Reset(); ns.db.lootAdvice = false; Rejected(offer, 'loot advice disabled before click')
+offer = Reset(); ns.OnLootClosed()
+assert(not w:IsShown() and #deleted == 0, 'closing loot hides the panel without deleting')
 Rejected(offer, 'loot closed')
-offer = Reset(); ns.OnLootClosed(); ns.OnLootOpened(); Rejected(offer, 'old confirmation cannot act in a new session')
+offer = Reset(); ns.OnLootClosed(); ns.OnLootOpened(); Rejected(offer, 'old offer cannot act in a new session')
 -- Recount partial stack and profession bag room at click time.
 offer = Reset(); inventory[2] = Item(200, 19, 'partial'); Rejected(offer, 'loot now fits existing partial stack')
 offer = Reset(); itemData[200].family = 32; free[1] = 1; Rejected(offer, 'loot now fits profession bag')
@@ -282,7 +274,7 @@ discard, take, gain = ns.ReplacementText(auctionOffer)
 assert(discard:find('auction estimate', 1, true) and take:find('auction estimate', 1, true)
     and gain:find('Estimated gain', 1, true), 'auction valuations explicitly labelled as estimates')
 ns.db.auctionCutPercent = 15
-Rejected(auctionOffer, 'auction settings changed during confirmation')
+Rejected(auctionOffer, 'auction settings changed before click')
 ns.db.auctionCutPercent = 0
 for _, data in pairs(itemData) do data.age = 30 end
 ns.events.scripts.OnEvent(nil, 'AUCTION_HOUSE_CLOSED')
@@ -306,7 +298,7 @@ ns.OnOptionsChanged(); Flush()
 for _, entry in ipairs(ns.GetReplacementOffers()) do
     assert(entry.itemID ~= 248549, 'explicit Waylaid crate protection excludes it')
 end
-print('PASS: replacement comparisons, confirmation/cancel, exact physical deletion, Keep, paging, protections, stale-state safety, stack/profession capacity, combat, cursor and native refusal')
+print('PASS: replacement comparisons, single-click Replace, exact physical deletion, Keep, paging, protections, stale-state safety, stack/profession capacity, combat, cursor and native refusal')
 
 -- Upstream 1.2.4: reagent-slot candidates can only replace fitting loot.
 Reset()

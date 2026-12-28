@@ -1,23 +1,10 @@
 -- A loot-side comparison panel, independent of BetterBags' merged icons.
 local _, ns = ...
 local window, selectedSlot
-local POPUP = "LOOTTRIAGE_CONFIRM_MAKE_ROOM"
 
 local function Refresh()
     if ns.QueueRefreshLoot then ns.QueueRefreshLoot() end
 end
-
-StaticPopupDialogs[POPUP] = {
-    text = "%s\n\nDelete this entire stack permanently? This cannot be undone.\nAfterwards, take the loot normally.",
-    button1 = "Delete stack", button2 = CANCEL,
-    OnAccept = function(_, offer)
-        local _, message = ns.MakeRoomForLoot(offer)
-        ns.Print(message)
-        Refresh()
-    end,
-    timeout = 0, whileDead = false, hideOnEscape = true,
-    preferredIndex = 3,
-}
 
 local function New(kind, parent, template)
     local frame = CreateFrame(kind, nil, nil, template)
@@ -116,22 +103,18 @@ local function CreateWindow()
     if anchor then frame:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0)
     else frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
     local title = Label(frame, "GameFontNormalLarge", 16, -16, 408)
-    title:SetText("LootTriage — Make room")
+    title:SetText("LootTriage — Replace")
     frame.position = Label(frame, "GameFontHighlightSmall", 16, -44, 408)
     frame.discard = ItemRow(frame, "DISCARD — entire stack", -66)
     frame.take = ItemRow(frame, "TAKE — incoming loot", -166)
     frame.gain = Label(frame, "GameFontNormal", 16, -272, 408)
     frame.gain:SetHeight(30)
-    frame.makeRoom = Button(frame, "Make room", 125, 16, 57, function()
-        local offer, reason = ns.ValidateReplacement(frame.offer)
-        if not offer then ns.Print(reason); ns.OnOptionsChanged(); Refresh(); return end
-        local discard, take, gain = ns.ReplacementText(offer)
-        local discardIcon = ("|T%s:36:36|t "):format(ItemIcon(offer.icon, offer.link))
-        local takeIcon = ("|T%s:36:36|t "):format(ItemIcon(offer.lootIcon, offer.lootLink))
-        StaticPopup_Show(POPUP, discardIcon .. discard .. "\n\n" .. takeIcon .. take .. "\n\n" .. gain, nil, offer)
+    frame.makeRoom = Button(frame, "Replace", 125, 16, 57, function()
+        local _, message = ns.MakeRoomForLoot(frame.offer)
+        ns.Print(message)
+        Refresh()
     end)
     frame.keep = Button(frame, "Keep this item", 145, 151, 57, function()
-        StaticPopup_Hide(POPUP)
         local _, message = ns.KeepReplacementItem(frame.offer)
         ns.Print(message)
         Refresh()
@@ -139,7 +122,7 @@ local function CreateWindow()
     frame.previous = Button(frame, "<", 45, 324, 57, function() Select(-1) end)
     frame.next = Button(frame, ">", 45, 374, 57, function() Select(1) end)
     local hint = Label(frame, "GameFontHighlightSmall", 16, -352, 408)
-    hint:SetText("Keep protects all copies. Make room asks before deleting one stack.\nNo automatic looting or bulk deletion. Drag this panel to move it.")
+    hint:SetText("Replace permanently deletes the shown stack in one click.\nTake the loot manually. Keep protects all copies.")
     ns.replacementWindow = frame
     return frame
 end
@@ -148,7 +131,6 @@ function ns.UpdateReplacementWindow()
     local offers = ns.GetReplacementOffers()
     if InCombatLockdown() or #offers == 0 then
         if window then window.offer = nil; window:Hide() end
-        StaticPopup_Hide(POPUP)
         if not ns.loot.open then selectedSlot = nil end
         return
     end

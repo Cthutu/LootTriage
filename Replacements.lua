@@ -26,7 +26,7 @@ local function LootIdentity(slot)
 end
 
 -- Copy scalar fields: lootPairs and scan candidates are pooled/mutated. A
--- confirmation must retain exactly what the player saw, not follow a new pair.
+-- displayed offer must retain exactly what the player saw, not follow a new pair.
 function ns.GetReplacementOffers()
     local loot, result = ns.loot, {}
     if not ns.db or not ns.db.makeRoomPanel or not ns.db.lootAdvice
@@ -84,7 +84,7 @@ end
 local CHANGED = "The replacement changed or is no longer safe. Review the refreshed offer."
 
 -- Re-evaluate protections, exact stack identity, loot, prices and available
--- space at the moment of the hardware click, including the confirmation click.
+-- space at the moment of the Replace click.
 function ns.ValidateReplacement(offer)
     local loot = ns.loot
     if not offer or not ns.db or not ns.db.makeRoomPanel or not ns.db.lootAdvice

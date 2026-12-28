@@ -7,6 +7,11 @@ local ipairs = ipairs
 -- Newest version first; one without a version uses the .toc's. An item is
 -- { name (in gold), what it does }, or a line.
 local WHATS_NEW = {
+    { version = "1.3.0-betterbags.2",
+        { "Changed", {
+            { "Replace.", "The former Make room button now permanently deletes the displayed stack in one click without a second prompt. Take the loot manually afterwards." },
+        } },
+    },
     { version = "1.3.0",
         { "New", {
             { "Classic Era and Mists of Pandaria Classic.", "LootTriage now runs on both, with the same highlights, loot coins, delete button and settings window. There's no Sorting page, as those games' bags have no sort button." },

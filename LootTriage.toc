@@ -2,7 +2,7 @@
 ## Title: LootTriage
 ## Notes: Looting with full bags? Shows which loot is worth taking and which items to delete.
 ## Author: Krelock
-## Version: 1.3.0-betterbags.1
+## Version: 1.3.0-betterbags.2
 ## SavedVariables: LootTriageDB
 ## SavedVariablesPerCharacter: LootTriageCharDB
 ## OptionalDeps: Auctionator, TradeSkillMaster, AuctionMaster, Blackthornes_TS, Baganator, BetterBags
