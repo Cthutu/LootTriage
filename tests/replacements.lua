@@ -131,6 +131,7 @@ local ns = {}
 assert(loadfile('LootTriage.lua'))('LootTriage', ns)
 ns.NeededForQuest = function(id) return questItems[id] end
 ns.IsLeftover = function() return false end
+ns.QuestClassItem = function(_, class) if class == ns.CLASS_QUEST then return "kept" end end
 ns.UpdateVisualIndex = noop
 assert(loadfile('Bags.lua'))('LootTriage', ns)
 assert(loadfile('Loot.lua'))('LootTriage', ns)
@@ -223,6 +224,7 @@ offer = Reset(); free[0] = 1; Rejected(offer, 'space already available')
 offer = Reset(); ns.db.keep[100] = true; Rejected(offer, 'new explicit keep rule')
 offer = Reset(); inventory[1].quest = true; Rejected(offer, 'new quest binding')
 offer = Reset(); questItems[100] = true; Rejected(offer, 'new quest requirement')
+offer = Reset(); inventory[1].quality = 1; itemData[100].class = ns.CLASS_QUEST; Rejected(offer, 'protected quest class')
 offer = Reset(); inventory[1].quality = 2; Rejected(offer, 'quality exceeds limit')
 offer = Reset(); inventory[1].quality = 1; itemData[100].class = 7; Rejected(offer, 'protected reagent category')
 offer = Reset(); lootItems[1].id = 201; Rejected(offer, 'changed loot identity')
