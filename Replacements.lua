@@ -21,7 +21,8 @@ end
 
 local function LootIdentity(slot)
     local link = GetLootSlotLink(slot)
-    local _, _, count = GetLootSlotInfo(slot)
+    local _, _, count, _, _, locked = GetLootSlotInfo(slot)
+    if locked then return end
     return link, count or 1
 end
 
@@ -29,7 +30,7 @@ end
 -- displayed offer must retain exactly what the player saw, not follow a new pair.
 function ns.GetReplacementOffers()
     local loot, result = ns.loot, {}
-    if not ns.db or not ns.db.makeRoomPanel or not ns.db.lootAdvice
+    if loot.pendingReplacement or not ns.db or not ns.db.makeRoomPanel or not ns.db.lootAdvice
         or not loot.open or not loot.session or ns.FreeSlots() > 0 then return result end
     for slot, pair in pairs(ns.lootPairs) do
         if pair.worth and pair.rank and ns.PairValid(pair) and pair.link then
@@ -87,7 +88,7 @@ local CHANGED = "The replacement changed or is no longer safe. Review the refres
 -- space at the moment of the Replace click.
 function ns.ValidateReplacement(offer)
     local loot = ns.loot
-    if not offer or not ns.db or not ns.db.makeRoomPanel or not ns.db.lootAdvice
+    if loot.pendingReplacement or not offer or not ns.db or not ns.db.makeRoomPanel or not ns.db.lootAdvice
         or not loot.open or not loot.session or loot.generation ~= offer.generation
         or InCombatLockdown() or CursorHasItem() or ns.FreeSlots() > 0 then return nil, CHANGED end
     local pair = ns.lootPairs[offer.lootSlot]
@@ -114,19 +115,62 @@ function ns.ValidateReplacement(offer)
     return offer
 end
 
+-- The client can report the freed bag slot a few frames after deletion.
+-- Wait only for that slot. Never repeat the deletion or search for other loot.
+local function TakeSelectedLoot(offer, retries)
+    local loot = ns.loot
+    if loot.pendingReplacement ~= offer then return end
+    local link, count = LootIdentity(offer.lootSlot)
+    if loot.open and loot.generation == offer.generation and not InCombatLockdown()
+        and not CursorHasItem() and link == offer.lootLink and count == offer.lootCount then
+        if C_Container.GetContainerItemInfo(offer.bag, offer.slot) then
+            if retries > 0 then
+                C_Timer.After(0.05, function() TakeSelectedLoot(offer, retries - 1) end)
+                return
+            end
+        else
+            -- Let WoW handle binding prompts and any server-side restrictions.
+            local ok = pcall(LootSlot, offer.lootSlot)
+            if ok and loot.pendingReplacement == offer then
+                C_Timer.After(2, function()
+                    if loot.pendingReplacement ~= offer then return end
+                    loot.pendingReplacement = nil
+                    if GetLootSlotLink(offer.lootSlot) == offer.lootLink then
+                        ns.Print("Loot still available. Check for a game prompt or take it manually.")
+                    end
+                    ns.OnOptionsChanged()
+                end)
+                return
+            end
+        end
+    end
+    if loot.pendingReplacement == offer then
+        loot.pendingReplacement = nil
+        ns.Print("Automatic looting stopped. Check your bags and any remaining loot.")
+        ns.OnOptionsChanged()
+    end
+end
+
 function ns.MakeRoomForLoot(offer)
+    if type(LootSlot) ~= "function" then return false, "Looting unavailable. Nothing deleted." end
     local valid, reason = ns.ValidateReplacement(offer)
     if not valid then ns.OnOptionsChanged(); return false, reason end
     -- The existing deletion primitive targets bag+slot and checks its cursor.
+    ns.loot.pendingReplacement = valid
     local deleted = ns.DeletePairItem(valid)
     if deleted and CursorHasItem() then
         -- A native restriction or confirmation may have refused deletion.
         ClearCursor()
         deleted = false
     end
+    if deleted then
+        TakeSelectedLoot(valid, 20)
+    else
+        ns.loot.pendingReplacement = nil
+    end
     ns.OnOptionsChanged()
-    return deleted, deleted and "Space requested. Take the loot normally once the slot is free."
-        or "The game did not delete the stack. Nothing else was selected for deletion."
+    if not deleted then return false, "The game did not delete the stack. No loot requested." end
+    return true
 end
 
 function ns.KeepReplacementItem(offer)

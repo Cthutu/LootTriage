@@ -598,6 +598,7 @@ end
 
 -- Each loot window gets a pairing of its own, even if the last one never closed.
 local function OnLootOpened()
+    loot.pendingReplacement = nil
     loot.generation = (loot.generation or 0) + 1
     loot.open = true
     if loot.session then lootRestart = true end
@@ -616,12 +617,16 @@ end
 -- The loot window reuses its rows when an item is taken, so the coins are
 -- drawn again each time.
 local function OnLootSlotCleared(lootSlot)
+    if loot.pendingReplacement and loot.pendingReplacement.lootSlot == lootSlot then
+        loot.pendingReplacement = nil
+    end
     lootPairs[lootSlot] = nil
     if loot.session then QueueRefreshLoot() end
 end
 
 -- The coins and pairs go, and the bags get their usual highlights back.
 local function OnLootClosed()
+    loot.pendingReplacement = nil
     HideLootMarks()
     loot.open, lootRestart, lootIncomplete, lootRetries = false, false, false, LOOT_MAX_RETRIES
     if loot.session then

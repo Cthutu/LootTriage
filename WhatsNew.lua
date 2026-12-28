@@ -7,6 +7,11 @@ local ipairs = ipairs
 -- Newest version first; one without a version uses the .toc's. An item is
 -- { name (in gold), what it does }, or a line.
 local WHATS_NEW = {
+    { version = "1.3.0-betterbags.4",
+        { "Changed", {
+            { "Replace.", "One click permanently deletes the displayed stack and automatically takes the selected loot. WoW may still ask before binding it." },
+        } },
+    },
     { version = "1.3.0-betterbags.2",
         { "Changed", {
             { "Replace.", "The former Make room button now permanently deletes the displayed stack in one click without a second prompt. Take the loot manually afterwards." },

@@ -111,7 +111,7 @@ local function CreateWindow()
     frame.gain:SetHeight(30)
     frame.makeRoom = Button(frame, "Replace", 125, 16, 57, function()
         local _, message = ns.MakeRoomForLoot(frame.offer)
-        ns.Print(message)
+        if message then ns.Print(message) end
         Refresh()
     end)
     frame.keep = Button(frame, "Keep this item", 145, 151, 57, function()
@@ -122,7 +122,7 @@ local function CreateWindow()
     frame.previous = Button(frame, "<", 45, 324, 57, function() Select(-1) end)
     frame.next = Button(frame, ">", 45, 374, 57, function() Select(1) end)
     local hint = Label(frame, "GameFontHighlightSmall", 16, -352, 408)
-    hint:SetText("Replace permanently deletes the shown stack in one click.\nTake the loot manually. Keep protects all copies.")
+    hint:SetText("Replace permanently deletes the stack and takes the shown loot.\nKeep protects all copies.")
     ns.replacementWindow = frame
     return frame
 end

@@ -85,8 +85,8 @@ local SETTINGS = {
     { kind = "checkbox", key = "lootAdvice", name = "Loot coins when bags are full",
         tip = "When your bags are full, put a gold coin on loot that's worth more than the bag item it would replace." },
     { kind = "checkbox", key = "makeRoomPanel", name = "Replace comparison panel",
-        tip = "With loot advice on and full bags, show each worthwhile replacement beside the loot window: whole-stack values, vendor/auction sources and the gain. Replace permanently deletes the displayed stack in one click. Take the loot manually afterwards. Keep this item protects all copies and finds another candidate. Works independently of BetterBags merged icons."
-            .. "\n\nNever in combat. No automatic looting or bulk deletion."
+        tip = "With loot advice on and full bags, show each worthwhile replacement beside the loot window: whole-stack values, vendor/auction sources and the gain. Replace permanently deletes the displayed stack and automatically loots the selected item. WoW may still ask before binding it. Keep this item protects all copies and finds another candidate. Works independently of BetterBags merged icons."
+            .. "\n\nNever in combat. No bulk deletion."
             .. GONE_FOR_GOOD },
     { kind = "checkbox", key = "trashButton", name = "Delete button",
         tip = "While your bags are full, the loot window gets a small red delete button. Each click deletes the cheapest item in your bags that better loot can replace. Hover it to see which item."

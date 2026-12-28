@@ -14,7 +14,7 @@ With full bags and **Loot coins when bags are full** enabled, a movable **LootTr
 
 - **Discard** shows an item icon with the exact physical stack count, item name, total value and bag/slot location. The count is the one stack being deleted, rather than the combined quantity on a BetterBags merged icon. Hover the item row for its native tooltip.
 - **Take** has its own item icon, quantity, name, native hover tooltip and total value. Vendor prices and auction estimates are labelled separately; the difference is an estimate if either side uses auction data. Quest-priority loot is labelled explicitly, not presented as a monetary gain.
-- **Replace** permanently deletes the displayed physical stack in one click. Take the loot manually afterwards.
+- **Replace** permanently deletes the displayed physical stack in one click. It then automatically takes only the selected loot. If WoW refuses the pickup, the deletion cannot be undone. Normal binding prompts still apply.
 - **Keep this item** protects every copy of the proposed discard, using LootTriage's existing keep list, and finds the next eligible replacement. Undo with `/lt unkeep [item]` or your configured keep click in the bags.
 
 Every click on Replace rechecks the current loot session, both exact item links and quantities, stack identity where available, prices, all keep/quest/quality rules, available space and stack/profession-bag room. Changed, locked or protected stacks cannot be deleted by a stale offer. An occupied cursor or combat blocks deletion. No bulk deletion is provided; deleting items cannot be undone or bought back.
@@ -49,7 +49,7 @@ Copy the `.lua` files and `LootTriage.toc` from this checkout into the installed
 6. With full bags, open loot containing a more valuable item and confirm its coin agrees with the bag candidate rank.
 7. With merged stacks enabled and full bags, confirm the Replace panel shows the discard icon and ranked physical count (including 1), incoming icon/count, both values and the gain. Hover both item rows for tooltips. Use the arrows to choose a different loot item.
 8. Use Keep this item and confirm all copies gain protection and another candidate is offered. Undo that keep when done.
-9. Only with expendable test items, confirm one click on Replace removes the named physical stack, leaves other merged stacks intact, and frees a slot. Take the loot manually. No automatic looting should occur.
+9. Only with expendable test items, confirm one click on Replace removes the named physical stack, leaves other merged stacks intact, and takes only the selected loot.
 10. Close loot and check the panel hides. Combat hides the panel and a held cursor item disables Replace.
 11. Check partial-stack/profession-bag space, quest-priority loot, and vendor/auction price labels. Disable the new panel in settings and confirm it stays hidden.
 12. Disable BetterBags and reload to check the ordinary bag highlights and keep clicks.

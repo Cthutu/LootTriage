@@ -107,12 +107,17 @@ GetItemInfo = function(id)
         '', 1, data.price, data.class or 15, data.subclass or 0, data.bindType or 0, nil, nil, data.reagent
 end
 C_Item = { GetItemInfo = GetItemInfo, GetItemFamily = function(id) return itemData[id].family or 0 end }
+local taken = {}
+LootSlot = function(slot)
+    taken[#taken + 1] = slot
+    lootItems[slot] = nil
+end
 GetNumLootItems = function() return #lootItems end
 GetLootSlotType = function(slot) return lootItems[slot] and (lootItems[slot].type or 1) end
 GetLootSlotLink = function(slot) return lootItems[slot] and Link(lootItems[slot].id) end
 GetLootSlotInfo = function(slot)
     local item = lootItems[slot]
-    if item then return item.id + 10000, 'Loot', item.count or 1, nil, 0, false, item.quest end
+    if item then return item.id + 10000, 'Loot', item.count or 1, nil, 0, item.locked or false, item.quest end
 end
 Auctionator = { API = { v1 = {
     GetAuctionPriceByItemLink = function(_, link)
@@ -146,6 +151,7 @@ local function Reset()
     -- Let queued flags clear before replacing the fixture; discarding callbacks
     -- alone would leave the real coalescing scheduler permanently queued.
     Flush()
+    taken = {}
     queue, deleted, picked, messages = {}, {}, {}, {}
     combat, cursor, pickupWrong, refuseDelete = false, nil, false, false
     free, families, questItems = { [0] = 0, [1] = 0 }, { [1] = 32 }, {}
@@ -161,7 +167,7 @@ end
 local function Rejected(offer, name)
     local before = #deleted
     local ok = ns.MakeRoomForLoot(offer)
-    assert(not ok and #deleted == before, name)
+    assert(not ok and #deleted == before and #taken == 0, name)
 end
 Reset()
 ns.OnLootClosed()
@@ -215,7 +221,45 @@ assert(#deleted == 1 and deleted[1] == 1 and inventory[3].stackCount == 10,
     'Replace deletes the exact small stack, never the merged root or another stack')
 assert(not w:IsShown(), 'panel hides once a free slot exists')
 assert(not ns.MakeRoomForLoot(offer) and #deleted == 1, 'same offer cannot delete twice')
-assert(#lootItems == 2, 'no automatic looting')
+assert(#taken == 1 and taken[1] == 1 and lootItems[2], 'takes only the selected loot')
+Reset(); w.next.scripts.OnClick(); w.makeRoom.scripts.OnClick(); Flush()
+assert(#taken == 1 and taken[1] == 2 and lootItems[1] and deleted[1] == 2, 'second offer takes second slot')
+offer = Reset(); lootItems[1].locked = true; Rejected(offer, 'locked loot')
+local savedLootSlot = LootSlot
+offer = Reset(); LootSlot = nil; Rejected(offer, 'missing loot API'); LootSlot = savedLootSlot
+local delete = DeleteCursorItem
+DeleteCursorItem = function()
+    local slot = cursorSource
+    deleted[#deleted + 1] = slot
+    cursor, cursorSource = nil, nil
+    C_Timer.After(0, function() inventory[slot] = nil; free[0] = 1 end)
+end
+offer = Reset(); w.makeRoom.scripts.OnClick()
+assert(#taken == 0 and not ns.MakeRoomForLoot(offer), 'wait for bag update and block repeated clicks')
+Flush()
+assert(#taken == 1 and taken[1] == 1 and #deleted == 1, 'delayed deletion takes loot once')
+Reset(); w.makeRoom.scripts.OnClick(); lootItems[1].id = 201; Flush()
+assert(#taken == 0, 'changed loot is never taken')
+Reset(); w.makeRoom.scripts.OnClick(); ns.OnLootClosed(); ns.OnLootOpened(); Flush()
+assert(#taken == 0, 'never loot from a later window')
+DeleteCursorItem = delete
+Reset()
+LootSlot = function(slot)
+    assert(not inventory[1] and free[0] == 1, 'old stack removed before loot request')
+    inventory[1] = Item(lootItems[slot].id, 1, 'received')
+    free[0] = 0
+    lootItems[slot] = nil
+    ns.OnLootSlotCleared(slot)
+end
+w.makeRoom.scripts.OnClick(); Flush()
+assert(inventory[1].itemID == 200 and not ns.loot.pendingReplacement and #deleted == 1,
+    'loot received and pending action cleared')
+Reset()
+LootSlot = function() error('game blocked loot') end
+w.makeRoom.scripts.OnClick(); Flush()
+assert(#deleted == 1 and not ns.loot.pendingReplacement and messages[#messages]:find('stopped'),
+    'blocked loot reports failure without another deletion')
+LootSlot = savedLootSlot
 offer = Reset(); inventory[1].stackCount = 4
 w.makeRoom.scripts.OnClick()
 assert(#deleted == 0, 'Replace revalidates the displayed stack before deletion')
