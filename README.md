@@ -23,12 +23,16 @@ The comparison panel is on by default; disable **Replace comparison panel** unde
 
 The panel works independently of BetterBags' layout and does not click its merged icons. When manually deleting through BetterBags instead, the Show Bags warning above still applies.
 
+With loot open, use `/lt replace` to refresh the comparison or see why it is hidden. This command never deletes items.
+
 ## Local testing
 
 Run the repeatable mocked regression checks from the repository root:
 
 ```sh
 lua5.1 tests/replacements.lua
+lua5.1 tests/replacements.lua hidden
+lua5.1 tests/replacements.lua missing
 lua5.1 tests/betterbags.lua
 luac5.1 -p *.lua tests/*.lua
 ```

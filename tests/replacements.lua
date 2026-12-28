@@ -31,6 +31,8 @@ end
 CreateFrame = Frame
 UIParent, LootFrame = Frame(), Frame()
 LootFrame:Show()
+if arg and arg[1] == 'hidden' then LootFrame:Hide() end
+if arg and arg[1] == 'missing' then LootFrame = nil end
 if arg and (arg[1] == 'xloot' or arg[1] == 'plumber') then
     LootFrame:Hide()
     LootFrame.IsEventRegistered = function() return false end
@@ -161,6 +163,25 @@ local function Rejected(offer, name)
     local ok = ns.MakeRoomForLoot(offer)
     assert(not ok and #deleted == before, name)
 end
+Reset()
+ns.OnLootClosed()
+local delayed = lootItems
+lootItems = {}
+ns.OnLootOpened()
+C_Timer.After(0, function() lootItems = delayed end)
+Flush()
+assert(ns.replacementWindow:IsShown() and ns.replacementWindow.offer.lootSlot == 1,
+    'late loot data opens the comparison even without a visible Blizzard window')
+SlashCmdList = {}
+RED_FONT_COLOR = { WrapTextInColorCode = function(_, text) return text end }
+assert(loadfile('Settings.lua'))('LootTriage', ns)
+ns.OnLootClosed()
+SlashCmdList.LOOTTRIAGE('replace')
+Flush()
+assert(ns.replacementWindow:IsShown() and #deleted == 0, 'manual refresh only shows the comparison')
+combat = true
+SlashCmdList.LOOTTRIAGE('replace')
+assert(messages[#messages]:find('combat') and #deleted == 0, 'manual refresh explains combat restrictions')
 local offer = Reset()
 assert(offer.itemID == 100 and offer.count == 3 and offer.value == 12 and offer.lootValue == 48,
     'highest-value loot pairs with cheapest WHOLE physical stack')

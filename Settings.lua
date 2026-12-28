@@ -349,6 +349,7 @@ end
 local function ShowHelp()
     Print("commands (/lt or /loottriage):")
     print("  /lt - open the settings")
+    print("  /lt replace - refresh the comparison or explain why it is hidden")
     print("  /lt list - print the delete priority list")
     print(("  /lt test - show the highlights for %d seconds (open your bags to see them)"):format(PREVIEW_SECONDS))
     print("  /lt keep [item] - never suggest an item for deletion (shift-click it into chat)")
@@ -363,6 +364,30 @@ local function HandleSlash(msg)
 
     if cmd == "" or cmd == "config" or cmd == "settings" or cmd == "options" then
         OpenSettings()
+    elseif cmd == "replace" then
+        if not ns.db or not ns.UpdateReplacementWindow then
+            Print("Replace did not load. Restart WoW to load all addon files.")
+        elseif not ns.db.makeRoomPanel or not ns.db.lootAdvice then
+            Print("Enable the Replace panel and loot coins under /lt.")
+        elseif InCombatLockdown() then
+            Print("Replace is hidden during combat.")
+        elseif GetNumLootItems() == 0 then
+            Print("No loot slots available. Open the loot window first.")
+        elseif ns.FreeSlots() > 0 then
+            Print("You still have free regular bag slots.")
+        else
+            ns.OnLootOpened()
+            C_Timer.After(0.1, function()
+                if not ns.loot.open then return end
+                ns.UpdateReplacementWindow()
+                if ns.replacementWindow and ns.replacementWindow:IsShown() then return end
+                if #candidates == 0 then
+                    Print("No bag stacks qualify for deletion under your current settings.")
+                else
+                    Print("No eligible upgrade yet. Loot may fit an existing stack or bag, or still be loading.")
+                end
+            end)
+        end
     elseif cmd == "test" then
         StartPreview()
     elseif cmd == "list" then

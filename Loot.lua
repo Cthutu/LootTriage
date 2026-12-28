@@ -295,7 +295,7 @@ end
 -- fn(row) for each row of the loot window: Blizzard's scroll list or numbered
 -- buttons, Plumber's or XLoot's rows.
 local function ForEachLootButton(fn)
-    if LootFrame:IsShown() then
+    if LootFrame and LootFrame:IsShown() then
         if LootFrame.ScrollBox and LootFrame.ScrollBox.ForEachFrame then
             LootFrame.ScrollBox:ForEachFrame(fn)
         else
@@ -439,7 +439,7 @@ end
 
 local function UpdateDeleteButton()
     if ns.UpdateReplacementWindow then ns.UpdateReplacementWindow() end
-    if not (ns.db.trashButton and loot.open and loot.session and LootFrame:IsShown()) then
+    if not (ns.db.trashButton and loot.open and loot.session and LootFrame and LootFrame:IsShown()) then
         if deleteButton then deleteButton:Hide() end
         return
     end
@@ -564,7 +564,14 @@ local function RefreshLoot()
         return
     end
     if not LootFrame or (not LootFrame:IsShown() and BlizzardLootWindowInUse()) then
+        -- Auto-loot may leave items available without showing Blizzard's rows.
+        -- Retry for the coins, but the comparison only needs loot slot data.
         if GetNumLootItems() > 0 then RetryLootSoon() end
+        if not (ns.db.makeRoomPanel and ns.db.lootAdvice) then return end
+    end
+    if not loot.session and GetNumLootItems() == 0 then
+        -- Don't freeze an empty pairing if LOOT_OPENED precedes the slot data.
+        RetryLootSoon()
         return
     end
     if not loot.session then
