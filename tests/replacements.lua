@@ -227,6 +227,38 @@ assert(#taken == 1 and taken[1] == 2 and lootItems[1] and deleted[1] == 2, 'seco
 offer = Reset(); lootItems[1].locked = true; Rejected(offer, 'locked loot')
 local savedLootSlot = LootSlot
 offer = Reset(); LootSlot = nil; Rejected(offer, 'missing loot API'); LootSlot = savedLootSlot
+-- Forever: obtain the GUID from the physical bag slot, even when the
+-- container info has no GUID. A blocked direct request must never fall back.
+ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return bag * 1000 + slot end }
+C_Item.GetItemGUID = function(location) return location == 1 and 'pants' or nil end
+local calls = 0
+C_Item.DeleteItem = function(guid)
+    calls = calls + 1
+    assert(guid == 'pants', 'use the displayed physical stack GUID')
+    C_Timer.After(0, function() inventory[1] = nil; free[0] = 1 end)
+end
+Reset()
+inventory[1].itemGUID = nil
+w.makeRoom.scripts.OnClick()
+assert(calls == 1 and #picked == 0 and #taken == 0, 'direct click waits for actual deletion')
+Flush()
+assert(#taken == 1 and taken[1] == 1 and inventory[3].stackCount == 10, 'loot after GUID deletion')
+C_Item.DeleteItem = function() calls = calls + 1 end
+Reset(); w.makeRoom.scripts.OnClick(); Flush()
+assert(calls == 2 and #picked == 0 and #taken == 0 and not ns.loot.pendingReplacement
+    and ns.loot.replaceStatus:find('C_Item.DeleteItem', 1, true), 'silent block never retries deletion')
+C_Item.DeleteItem = function() calls = calls + 1; error('blocked') end
+Reset(); w.makeRoom.scripts.OnClick(); Flush()
+assert(calls == 3 and #picked == 0 and #taken == 0 and ns.loot.replaceStatus:find('blocked'),
+    'direct refusal reports the error without falling back')
+Reset(); C_Item.GetItemGUID = function() return 'changed' end
+w.makeRoom.scripts.OnClick(); Flush()
+assert(calls == 3 and #picked == 0 and #taken == 0, 'changed physical GUID rejects the click')
+C_Item.GetItemGUID, ItemLocation = nil, nil
+Reset(); inventory[1].itemGUID = nil; ns.UpdateReplacementWindow()
+w.makeRoom.scripts.OnClick(); Flush()
+assert(calls == 3 and #picked == 0 and #taken == 0, 'missing GUID fails closed')
+C_Item.DeleteItem = nil
 local delete = DeleteCursorItem
 -- Slot contents and the free-space counter can update in separate frames.
 DeleteCursorItem = function()

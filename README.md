@@ -17,6 +17,8 @@ With full bags and **Loot coins when bags are full** enabled, a movable **LootTr
 - **Replace** permanently deletes the displayed physical stack in one click. It then automatically takes only the selected loot. If WoW refuses the pickup, the deletion cannot be undone. Normal binding prompts still apply.
 - **Keep this item** protects every copy of the proposed discard, using LootTriage's existing keep list, and finds the next eligible replacement. Undo with `/lt unkeep [item]` or your configured keep click in the bags.
 
+On Forever, Replace uses `C_Item.DeleteItem` with the physical stack GUID when the API is available. A refused request never triggers a second deletion. Other clients retain cursor deletion.
+
 Every click on Replace rechecks the current loot session, both exact item links and quantities, stack identity where available, prices, all keep/quest/quality rules, available space and stack/profession-bag room. Changed, locked or protected stacks cannot be deleted by a stale offer. An occupied cursor or combat blocks deletion. No bulk deletion is provided; deleting items cannot be undone or bought back.
 
 The comparison panel is on by default; disable **Replace comparison panel** under `/lt` → **Loot window** if unwanted. The existing **Delete button** and **Double-click loot to make room** options are separate and unchanged. Existing saved settings are preserved.

@@ -141,7 +141,7 @@ local function TakeSelectedLoot(offer, retries)
     local free = C_Container.GetContainerNumFreeSlots(offer.bag) or 0
     if occupied or free <= offer.freeBefore then
         if retries == 0 then
-            return StopPickup(loot, occupied and "The discard slot is still occupied."
+            return StopPickup(loot, occupied and (offer.deleteMethod .. " did not clear the discard slot. Check for a WoW prompt.")
                 or "The bag did not report a free slot.")
         end
         C_Timer.After(0.05, function() TakeSelectedLoot(offer, retries - 1) end)
@@ -185,24 +185,37 @@ function ns.MakeRoomForLoot(offer)
     if type(LootSlot) ~= "function" then return false, "Looting unavailable. Nothing deleted." end
     local valid, reason = ns.ValidateReplacement(offer)
     if not valid then ns.OnOptionsChanged(); return false, reason end
-    -- The existing deletion primitive targets bag+slot and checks its cursor.
+    -- Request exactly one deletion on this click. A nil return from the
+    -- Forever API is not evidence of success or permission to try again.
+    if InCombatLockdown() or CursorHasItem() or not SameStack(valid) then return false, CHANGED end
+    local direct = ns.IS_FOREVER and C_Item and type(C_Item.DeleteItem) == "function"
+    if direct and (type(valid.guid) ~= "string" or valid.guid == "") then
+        return false, "Cannot identify the physical stack. Nothing deleted."
+    end
     valid.freeBefore = C_Container.GetContainerNumFreeSlots(valid.bag) or 0
     valid.attempts = 0
-    ns.loot.replaceStatus = "Waiting for the discard slot to become free."
+    valid.deleteMethod = direct and "C_Item.DeleteItem" or "Cursor deletion"
+    ns.loot.replaceStatus = valid.deleteMethod .. " requested. Waiting for bag space."
     ns.loot.pendingReplacement = valid
-    local deleted = ns.DeletePairItem(valid)
-    if deleted and CursorHasItem() then
-        -- A native restriction or confirmation may have refused deletion.
-        ClearCursor()
-        deleted = false
-    end
-    if deleted then
-        TakeSelectedLoot(valid, 40)
+    local requested, detail
+    if direct then
+        local ok, result = pcall(C_Item.DeleteItem, valid.guid)
+        requested = ok and result ~= false
+        if not ok then detail = tostring(result) end
     else
-        ns.loot.pendingReplacement = nil
+        requested = ns.DeletePairItem(valid)
+        if requested and CursorHasItem() then
+            ClearCursor()
+            requested = false
+        end
     end
+    if not requested then
+        ns.loot.pendingReplacement = nil
+        ns.OnOptionsChanged()
+        return false, valid.deleteMethod .. " failed. No loot requested." .. (detail and " " .. detail or "")
+    end
+    TakeSelectedLoot(valid, 40)
     ns.OnOptionsChanged()
-    if not deleted then return false, "The game did not delete the stack. No loot requested." end
     return true
 end
 
